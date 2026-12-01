@@ -2,6 +2,8 @@
 name = "thought-inbox"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/alsi-lawr/thought-inbox"
 
 [dependencies]
 anyhow = "1"
