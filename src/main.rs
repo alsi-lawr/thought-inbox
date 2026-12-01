@@ -37,7 +37,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Find entries, including cross-references and correction history; discover topic/tag labels, list unfinished captures, or fetch one exact raw transcript."
+        description = "Look up entries, history, labels and raw text. To answer whether a raw capture is fully filed, query unfinished for its date. Match the raw ID across the returned pages. If absent, the whole capture is fully filed. For example, entries with markers [false, true] together mean fully filed."
     )]
     async fn find_entries(
         &self,
