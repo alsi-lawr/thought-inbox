@@ -3,7 +3,7 @@ mod notebook;
 use std::{env, path::PathBuf};
 
 use anyhow::{Context, Result};
-use notebook::{Capture, Notebook, RawReference};
+use notebook::{Append, Capture, Entry, Find, Found, Notebook, RawReference};
 use rmcp::{Json, ServiceExt, handler::server::wrapper::Parameters, tool, tool_router};
 
 #[derive(Clone)]
@@ -20,8 +20,37 @@ impl Server {
         &self,
         Parameters(capture): Parameters<Capture>,
     ) -> Result<Json<RawReference>, String> {
+        self.run(move |notebook| notebook.capture(&capture)).await
+    }
+
+    #[tool(
+        description = "Append a dated ticket entry to its topic log. Use one operation_id per intended entry and reuse it to retry."
+    )]
+    async fn append_entry(
+        &self,
+        Parameters(entry): Parameters<Append>,
+    ) -> Result<Json<Entry>, String> {
+        self.run(move |notebook| notebook.append(entry)).await
+    }
+
+    #[tool(
+        description = "Find entries, including cross-references and correction history; discover topic/tag labels, list unfinished captures, or fetch one exact raw transcript."
+    )]
+    async fn find_entries(
+        &self,
+        Parameters(query): Parameters<Find>,
+    ) -> Result<Json<Found>, String> {
+        self.run(move |notebook| notebook.find(query)).await
+    }
+}
+
+impl Server {
+    async fn run<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce(Notebook) -> Result<T> + Send + 'static,
+    ) -> Result<Json<T>, String> {
         let notebook = self.notebook.clone();
-        tokio::task::spawn_blocking(move || notebook.capture(&capture))
+        tokio::task::spawn_blocking(move || operation(notebook))
             .await
             .map_err(|e| e.to_string())?
             .map(Json)

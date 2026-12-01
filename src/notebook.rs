@@ -1,3 +1,8 @@
+mod filing;
+mod lookup;
+pub use filing::{Append, Entry};
+pub use lookup::{Find, Found};
+
 use std::{
     fs::{self, File},
     io::{ErrorKind, Write},
@@ -48,23 +53,35 @@ impl Notebook {
             "raw must be a notebook directory"
         );
 
-        let mut db = Connection::open_with_flags(
+        let mut db = self.connection()?;
+        let reference = Self::reserve(&mut db, capture, &raw)?;
+        self.publish(&mut db, capture, &reference, &raw)?;
+        Ok(reference)
+    }
+
+    fn connection(&self) -> Result<Connection> {
+        fs::create_dir_all(&self.root)?;
+        let db = Connection::open_with_flags(
             self.root.join("catalogue.sqlite3"),
             OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
         )?;
         db.busy_timeout(Duration::from_secs(10))?;
-        db.execute_batch(
-            "CREATE TABLE IF NOT EXISTS raw_captures (
-                id INTEGER PRIMARY KEY,
-                operation_id TEXT NOT NULL UNIQUE,
-                captured_at TEXT NOT NULL,
-                path TEXT GENERATED ALWAYS AS ('raw/' || id || '.md') VIRTUAL,
-                ready INTEGER NOT NULL DEFAULT 0
-            );",
-        )?;
-        let reference = Self::reserve(&mut db, capture, &raw)?;
-        self.publish(&mut db, capture, &reference, &raw)?;
-        Ok(reference)
+        db.execute_batch(include_str!("notebook/schema.sql"))?;
+        Ok(db)
+    }
+
+    fn regular_file(&self, relative: &str) -> Result<File> {
+        let path = self.root.join(relative);
+        let canonical_root = self.root.canonicalize()?;
+        ensure!(
+            path.canonicalize()? == canonical_root.join(relative),
+            "unexpected symlink in notebook path"
+        );
+        ensure!(
+            path.metadata()?.is_file(),
+            "expected a regular notebook file"
+        );
+        Ok(File::open(path)?)
     }
 
     fn reserve(db: &mut Connection, capture: &Capture, raw: &Path) -> Result<RawReference> {
