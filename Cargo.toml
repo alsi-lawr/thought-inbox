@@ -1,0 +1,13 @@
+[package]
+name = "thought-inbox"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+jiff = "1"
+rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
+rusqlite = "0.40"
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
